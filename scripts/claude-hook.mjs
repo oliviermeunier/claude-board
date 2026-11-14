@@ -8,7 +8,7 @@
 
 import { readFileSync } from 'node:fs'
 import { BOARD_URL, startServer } from './lib/board.mjs'
-import { notesFromTranscript } from './lib/transcript.mjs'
+import { notesFromStop } from './lib/transcript.mjs'
 import { noteInstructions } from './lib/instructions.mjs'
 
 const BATCH = 100
@@ -31,9 +31,16 @@ async function postCapture(payload) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
 }
 
+function readTranscript(path) {
+  try {
+    return path ? readFileSync(path, 'utf8') : ''
+  } catch {
+    return ''
+  }
+}
+
 async function onStop(input) {
-  if (!input.transcript_path) return
-  const notes = notesFromTranscript(readFileSync(input.transcript_path, 'utf8'))
+  const notes = notesFromStop(readTranscript(input.transcript_path), input.last_assistant_message)
   if (notes.length === 0) return
 
   // The session's own folder: the board derives the project from it, and « Reprendre la session » needs it.

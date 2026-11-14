@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { extractNotes, notesFromTranscript } from '../scripts/lib/transcript.mjs'
+import { extractNotes, notesFromStop, notesFromTranscript } from '../scripts/lib/transcript.mjs'
 import { addBoardHooks, removeBoardHooks } from '../scripts/lib/claude-settings.mjs'
 import { noteInstructions } from '../scripts/lib/instructions.mjs'
 
@@ -57,6 +57,22 @@ test('noteInstructions : demande une synthèse et des notes de bas de page', () 
   assert.match(text, /http:\/\/127\.0\.0\.1:4848/)
   assert.match(text, /20 lignes au plus/)
   assert.match(text, /\[\^id\]/)
+})
+
+test('notesFromStop : ajoute les notes de la dernière réponse absente du transcript', () => {
+  const jsonl = JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: '<note>\nAncienne\na\n</note>' }] } })
+  assert.deepEqual(notesFromStop(jsonl, '<note>\nNouvelle\nb\n</note>'), [note('Ancienne', 'a'), note('Nouvelle', 'b')])
+})
+
+test('notesFromStop : une note déjà dans le transcript n\'est pas envoyée deux fois', () => {
+  const last = '<note>\nMême\nc\n</note>'
+  const jsonl = JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: last }] } })
+  assert.deepEqual(notesFromStop(jsonl, last), [note('Même', 'c')])
+})
+
+test('notesFromStop : sans transcript ni dernière réponse', () => {
+  assert.deepEqual(notesFromStop('', undefined), [])
+  assert.deepEqual(notesFromStop('', '<note>\nSeule\nd\n</note>'), [note('Seule', 'd')])
 })
 
 test('notesFromTranscript : ne lit que les messages de Claude', () => {

@@ -83,3 +83,12 @@ export function assistantTexts(jsonl) {
 export function notesFromTranscript(jsonl) {
   return assistantTexts(jsonl).flatMap(extractNotes)
 }
+
+// Claude Code may run the Stop hook before the answer that just ended is written to the transcript;
+// the hook input carries that answer as last_assistant_message, so its notes are read from there too.
+export function notesFromStop(jsonl, lastMessage) {
+  const notes = notesFromTranscript(jsonl)
+  const known = new Set(notes.map((n) => JSON.stringify(n)))
+  const fresh = typeof lastMessage === 'string' ? extractNotes(lastMessage) : []
+  return [...notes, ...fresh.filter((n) => !known.has(JSON.stringify(n)))]
+}
