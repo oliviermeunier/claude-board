@@ -103,9 +103,20 @@ note ; il suffit de lui en demander une (« fais-moi une note avec les commandes
 ```text
 <note>
 Titre de la note
-Corps en **markdown**, blocs de code compris.
+- Synthèse en **markdown**, 20 lignes au plus
+- Un point qui mérite du détail[^acces]
+
+[^acces]: Le détail, en markdown lui aussi.
+
+    ```sql
+    GRANT SELECT ON sales.* TO reader;
+    ```
 </note>
 ```
+
+Le hook demande à Claude de commencer par une synthèse et de mettre le détail en notes de bas de page markdown : un
+renvoi `[^id]` dans le texte, sa définition `[^id]: …` en fin de note (suite indentée de 4 espaces). Sur le board,
+chaque renvoi devient un bouton « ? » qui ouvre son détail dans une fenêtre.
 
 À la fin de la réponse, le hook `Stop` envoie le bloc au board. Les règles :
 
@@ -167,6 +178,9 @@ d'abord `$OutputEncoding = [Text.UTF8Encoding]::new()`.
   indiqué devant son titre. « Tout effacer » ne vide que l'onglet courant.
 - Cliquer une note pour la déplier. Au survol de l'en-tête : modifier (Ctrl+Entrée enregistre, Échap annule), copier
   le markdown, supprimer (un second clic confirme). Chaque bloc de code a son bouton copier.
+- **Détails** : un renvoi de note de bas de page (`[^id]`) s'affiche en bouton « ? » ; un clic ouvre le détail dans
+  une fenêtre (Échap, ✕ ou un clic à côté la ferment). Les définitions ne s'affichent pas dans la note, et une note qui
+  a des détails montre jusqu'à 20 lignes avant « Voir plus ». L'export et la copie gardent le markdown d'origine.
 - **Cases à cocher** : les listes `- [ ] à faire` d'une note deviennent des cases cliquables ; cocher met à jour le
   markdown de la note.
 - **Reprendre la session** : une note venue de Claude Code affiche, dépliée, le dossier de la session et un bouton qui

@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { extractNotes, notesFromTranscript } from '../scripts/lib/transcript.mjs'
 import { addBoardHooks, removeBoardHooks } from '../scripts/lib/claude-settings.mjs'
+import { noteInstructions } from '../scripts/lib/instructions.mjs'
 
 const note = (title: string | null, body: string, pinned = false) => ({ title, body, pinned })
 
@@ -44,6 +45,18 @@ test('extractNotes : garde les blocs de code à l\'intérieur de la note', () =>
 test('extractNotes : plusieurs notes, une note vide ignorée', () => {
   const text = '<note>\nA\na\n</note>\n<note>\n</note>\n<note pin>\nB\nb\n</note>'
   assert.deepEqual(extractNotes(text), [note('A', 'a'), note('B', 'b', true)])
+})
+
+test('extractNotes : garde les définitions de détails indentées et leur code', () => {
+  const body = '- Point[^a]\n\n[^a]: Détail\n\n    ```sql\n    GRANT SELECT;\n    ```'
+  assert.deepEqual(extractNotes(`<note>\nTitre\n${body}\n</note>`), [note('Titre', body)])
+})
+
+test('noteInstructions : demande une synthèse et des notes de bas de page', () => {
+  const text = noteInstructions('http://127.0.0.1:4848')
+  assert.match(text, /http:\/\/127\.0\.0\.1:4848/)
+  assert.match(text, /20 lignes au plus/)
+  assert.match(text, /\[\^id\]/)
 })
 
 test('notesFromTranscript : ne lit que les messages de Claude', () => {
