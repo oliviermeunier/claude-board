@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { renderMarkdown, toggleTask } from '../composables/useMarkdown'
 import { useNotes } from '../composables/useNotes'
+import { copyCodeOnClick } from '../utils/copyCode'
 
-const props = defineProps<{ source: string; noteId: number }>()
+const props = defineProps<{ source: string; noteId: number; title?: string | null }>()
 const { update } = useNotes()
 const taskError = ref<string | null>(null)
 let taskErrorTimer: ReturnType<typeof setTimeout> | null = null
@@ -12,6 +13,7 @@ const html = ref('<p class="dim">Rendu…</p>')
 const root = ref<HTMLElement | null>(null)
 const showAll = ref(false)
 const overflowing = ref(false)
+const hasDetails = computed(() => html.value.includes('class="detail-ref"'))
 let resizeObserver: ResizeObserver | null = null
 
 function measure() {
@@ -34,21 +36,45 @@ async function render() {
 
 watch(() => props.source, render, { immediate: true })
 
+const DETAIL_TITLE_MAX = 80
+const detail = ref<{ title: string; html: string } | null>(null)
+let detailOpener: HTMLElement | null = null
+
+// Titre de la popup : le texte de la ligne qui porte le « ? », sinon le titre de la note.
+function detailTitle(button: HTMLElement): string {
+  const block = button.closest('li, p, td, th, h1, h2, h3, h4, h5, h6')
+  let text = ''
+  if (block) {
+    const copy = block.cloneNode(true) as HTMLElement
+    copy.querySelectorAll('.detail-ref, ul, ol').forEach((el) => el.remove())
+    text = (copy.textContent ?? '').replace(/\s+/g, ' ').trim()
+  }
+  if (text.length > DETAIL_TITLE_MAX) text = `${text.slice(0, DETAIL_TITLE_MAX - 1).trimEnd()}…`
+  return text || props.title?.trim() || 'Détail'
+}
+
+function openDetail(button: HTMLElement) {
+  const source = root.value?.querySelector(`.details .detail[data-detail="${button.dataset.detail}"]`)
+  if (!source) return
+  detailOpener = button
+  // Une case cochée dans la popup ne pourrait pas être enregistrée : elle reste en lecture seule.
+  const html = source.innerHTML.replace(/class="task-checkbox"/g, 'class="task-checkbox" disabled')
+  detail.value = { title: detailTitle(button), html }
+}
+
+function closeDetail() {
+  detail.value = null
+  detailOpener?.focus()
+  detailOpener = null
+}
+
 function onClick(e: MouseEvent) {
-  const target = (e.target as HTMLElement | null)?.closest('button.copy-code') as HTMLElement | null
-  if (!target) return
-  const wrap = target.closest('.code-wrap') as HTMLElement | null
-  if (!wrap) return
-  const raw = wrap.getAttribute('data-raw') ?? ''
-  const decoded = raw
-    .replace(/&gt;/g, '>')
-    .replace(/&lt;/g, '<')
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, '&')
-  navigator.clipboard.writeText(decoded).then(() => {
-    target.classList.add('copied')
-    setTimeout(() => target.classList.remove('copied'), 1200)
-  })
+  const detailRef = (e.target as HTMLElement | null)?.closest('button.detail-ref') as HTMLElement | null
+  if (detailRef) {
+    openDetail(detailRef)
+    return
+  }
+  copyCodeOnClick(e)
 }
 
 function showTaskError(message: string) {
@@ -100,9 +126,10 @@ onBeforeUnmount(() => {
     <div
       ref="root"
       class="note-body"
-      :class="{ clamped: !showAll, faded: !showAll && overflowing }"
+      :class="{ clamped: !showAll, faded: !showAll && overflowing, 'has-details': hasDetails }"
       v-html="html"
     />
+    <DetailPopup v-if="detail" :title="detail.title" :html="detail.html" @close="closeDetail" />
     <p v-if="taskError" class="task-error" role="alert">{{ taskError }}</p>
     <button v-if="overflowing || showAll" type="button" class="see-more" @click="showAll = !showAll">
       {{ showAll ? 'Voir moins' : 'Voir plus' }}
@@ -121,6 +148,34 @@ onBeforeUnmount(() => {
 .note-body.clamped {
   max-height: 15em;
   overflow: hidden;
+}
+/* Une note à détails est une synthèse de 20 lignes au plus : elle doit se lire sans « Voir plus ». */
+.note-body.clamped.has-details {
+  max-height: 40em;
+}
+.note-body .detail-ref {
+  display: inline-grid;
+  place-items: center;
+  width: 1.15em;
+  height: 1.15em;
+  margin: 0 0.15em;
+  padding: 0;
+  vertical-align: 0.1em;
+  font-size: 0.8em;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--on-primary);
+  background: var(--primary);
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.note-body .detail-ref:hover {
+  filter: brightness(1.12);
+}
+.note-body .detail-ref:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 .note-body.faded {
   mask-image: linear-gradient(to bottom, #000 70%, transparent);

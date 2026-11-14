@@ -356,7 +356,7 @@ onBeforeUnmount(disarm)
           <button type="submit" class="primary" :disabled="saving">{{ saving ? 'Enregistrement…' : 'Enregistrer' }}</button>
         </div>
       </form>
-      <NoteBody v-else :source="note.body" :note-id="note.id" />
+      <NoteBody v-else :source="note.body" :note-id="note.id" :title="note.title" />
       <footer v-if="note.cwd || canResume(note.session_id)" class="meta">
         <span v-if="note.cwd" class="meta-path" :title="note.cwd">{{ note.cwd }}</span>
         <button
