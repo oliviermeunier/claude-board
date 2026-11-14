@@ -48,6 +48,7 @@
   --glow: rgba(46, 196, 182, 0.09);
   --shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
   --radius: 12px;
+  --overlay: rgba(0, 0, 0, 0.45);
   color-scheme: dark;
 }
 

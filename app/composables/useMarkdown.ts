@@ -12,7 +12,7 @@ const md = new MarkdownIt({
 // in the card and NoteBody shows one in a popup. Two references to the same footnote share its id.
 md.use(footnote)
 md.renderer.rules.footnote_ref = (tokens, idx) =>
-  `<button type="button" class="detail-ref" data-detail="${tokens[idx]!.meta!.id}" aria-label="Voir le détail">?</button>`
+  `<button type="button" class="detail-ref" data-detail="${tokens[idx]!.meta!.id}" aria-haspopup="dialog" aria-label="Voir le détail" title="Voir le détail">?</button>`
 md.renderer.rules.footnote_block_open = () => '<div class="details" hidden>\n'
 md.renderer.rules.footnote_block_close = () => '</div>\n'
 md.renderer.rules.footnote_open = (tokens, idx) => `<div class="detail" data-detail="${tokens[idx]!.meta!.id}">`

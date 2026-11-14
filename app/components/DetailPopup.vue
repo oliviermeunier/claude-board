@@ -1,13 +1,39 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, watch, nextTick, onMounted } from 'vue'
 import { copyCodeOnClick } from '../utils/copyCode'
 
-defineProps<{ title: string; html: string }>()
-const emit = defineEmits<{ close: [] }>()
+const props = defineProps<{ title: string; html: string }>()
+const emit = defineEmits<{ close: []; openRef: [button: HTMLElement] }>()
 
 const panel = ref<HTMLElement | null>(null)
 
 onMounted(() => panel.value?.focus())
+// The clicked « ? » disappears with the old content: the focus goes back to the panel so keys stay here.
+watch(() => props.html, () => nextTick(() => panel.value?.focus()))
+
+function onContentClick(e: MouseEvent) {
+  const button = (e.target as HTMLElement | null)?.closest('button.detail-ref') as HTMLElement | null
+  if (button) emit('openRef', button)
+  else copyCodeOnClick(e)
+}
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+// aria-modal alone does not keep the keyboard in: Tab cycles over the popup's own controls.
+function trapTab(e: KeyboardEvent) {
+  const items = Array.from(panel.value?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])
+  if (!items.length) return
+  const first = items[0]!
+  const last = items[items.length - 1]!
+  const active = document.activeElement
+  if (e.shiftKey && (active === first || active === panel.value)) {
+    e.preventDefault()
+    last.focus()
+  } else if (!e.shiftKey && active === last) {
+    e.preventDefault()
+    first.focus()
+  }
+}
 
 // A text selection dragged out of the panel ends with a click on the overlay: only a press on it closes.
 let pressedOnOverlay = false
@@ -27,7 +53,7 @@ function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
     e.preventDefault()
     emit('close')
-  }
+  } else if (e.key === 'Tab') trapTab(e)
 }
 </script>
 
@@ -46,19 +72,22 @@ function onKeydown(e: KeyboardEvent) {
           <h2 id="detail-title">{{ title }}</h2>
           <button type="button" class="detail-close" aria-label="Fermer" title="Fermer (Échap)" @click="emit('close')">✕</button>
         </header>
-        <div class="note-body detail-content" @click="copyCodeOnClick" v-html="html" />
+        <div class="note-body detail-content" @click="onContentClick" v-html="html" />
       </div>
     </div>
   </Teleport>
 </template>
 
 <style scoped>
+.detail-content :deep(.task-checkbox:disabled) {
+  cursor: default;
+}
 .detail-overlay {
   position: fixed;
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgba(0, 0, 0, 0.45);
+  background: var(--overlay);
   z-index: 20;
   padding: 1rem;
 }

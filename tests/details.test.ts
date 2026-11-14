@@ -15,7 +15,7 @@ const SRC = [
   '[^b]: Trois vues',
 ].join('\n')
 
-const REF = /<button type="button" class="detail-ref" data-detail="(\d+)" aria-label="Voir le détail">\?<\/button>/g
+const REF = /<button type="button" class="detail-ref" data-detail="(\d+)" aria-haspopup="dialog" aria-label="Voir le détail" title="Voir le détail">\?<\/button>/g
 
 function detailHtml(html: string, id: string): string {
   const start = html.indexOf(`<div class="detail" data-detail="${id}">`)

@@ -38,9 +38,10 @@ watch(() => props.source, render, { immediate: true })
 
 const DETAIL_TITLE_MAX = 80
 const detail = ref<{ title: string; html: string } | null>(null)
-let detailOpener: HTMLElement | null = null
+// The card's « ? » that opened the popup, and its detail id to find it again once the body is re-rendered.
+let opener: { button: HTMLElement; id: string } | null = null
 
-// Titre de la popup : le texte de la ligne qui porte le « ? », sinon le titre de la note.
+// The popup title: the text of the line holding the « ? », else the note title.
 function detailTitle(button: HTMLElement): string {
   const block = button.closest('li, p, td, th, h1, h2, h3, h4, h5, h6')
   let text = ''
@@ -53,19 +54,39 @@ function detailTitle(button: HTMLElement): string {
   return text || props.title?.trim() || 'Détail'
 }
 
+function detailHtml(id: string): string | null {
+  const source = root.value?.querySelector(`.details .detail[data-detail="${id}"]`)
+  if (!source) return null
+  const copy = source.cloneNode(true) as HTMLElement
+  // A box ticked in the popup could not be saved: it stays read-only.
+  copy.querySelectorAll<HTMLInputElement>('.task-checkbox').forEach((box) => { box.disabled = true })
+  return copy.innerHTML
+}
+
+// Opens the detail of a « ? » from the card, or from the popup when a detail refers to another one.
 function openDetail(button: HTMLElement) {
-  const source = root.value?.querySelector(`.details .detail[data-detail="${button.dataset.detail}"]`)
-  if (!source) return
-  detailOpener = button
-  // Une case cochée dans la popup ne pourrait pas être enregistrée : elle reste en lecture seule.
-  const html = source.innerHTML.replace(/class="task-checkbox"/g, 'class="task-checkbox" disabled')
+  const id = button.dataset.detail ?? ''
+  const html = detailHtml(id)
+  if (html === null) return
+  if (!detail.value) opener = { button, id }
   detail.value = { title: detailTitle(button), html }
 }
 
 function closeDetail() {
   detail.value = null
-  detailOpener?.focus()
-  detailOpener = null
+  if (!opener) return
+  const button = opener.button.isConnected
+    ? opener.button
+    : root.value?.querySelector<HTMLElement>(`.detail-ref[data-detail="${opener.id}"]`)
+  button?.focus()
+  opener = null
+}
+
+// The label read by screen readers names the line, the visible button only says « ? ».
+function labelDetailRefs() {
+  root.value?.querySelectorAll<HTMLElement>('.detail-ref').forEach((button) => {
+    button.setAttribute('aria-label', `Voir le détail : ${detailTitle(button)}`)
+  })
 }
 
 function onClick(e: MouseEvent) {
@@ -112,6 +133,7 @@ onMounted(() => {
 watch(html, () => requestAnimationFrame(() => {
   observeContent()
   measure()
+  labelDetailRefs()
 }))
 onBeforeUnmount(() => {
   root.value?.removeEventListener('click', onClick)
@@ -129,7 +151,7 @@ onBeforeUnmount(() => {
       :class="{ clamped: !showAll, faded: !showAll && overflowing, 'has-details': hasDetails }"
       v-html="html"
     />
-    <DetailPopup v-if="detail" :title="detail.title" :html="detail.html" @close="closeDetail" />
+    <DetailPopup v-if="detail" :title="detail.title" :html="detail.html" @close="closeDetail" @open-ref="openDetail" />
     <p v-if="taskError" class="task-error" role="alert">{{ taskError }}</p>
     <button v-if="overflowing || showAll" type="button" class="see-more" @click="showAll = !showAll">
       {{ showAll ? 'Voir moins' : 'Voir plus' }}
@@ -149,11 +171,12 @@ onBeforeUnmount(() => {
   max-height: 15em;
   overflow: hidden;
 }
-/* Une note à détails est une synthèse de 20 lignes au plus : elle doit se lire sans « Voir plus ». */
+/* A note with details is a synthesis of 20 lines at most: it must read without « Voir plus ». */
 .note-body.clamped.has-details {
   max-height: 40em;
 }
 .note-body .detail-ref {
+  position: relative;
   display: inline-grid;
   place-items: center;
   width: 1.15em;
@@ -169,6 +192,12 @@ onBeforeUnmount(() => {
   border: none;
   border-radius: 999px;
   cursor: pointer;
+}
+/* Wider hit area than the drawn dot (about 24px at normal size). */
+.note-body .detail-ref::before {
+  content: '';
+  position: absolute;
+  inset: -0.4em;
 }
 .note-body .detail-ref:hover {
   filter: brightness(1.12);

@@ -40,7 +40,7 @@ const SHORTCUTS: [string[], string][] = [
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgba(0, 0, 0, 0.45);
+  background: var(--overlay);
   z-index: 20;
   padding: 1rem;
 }
