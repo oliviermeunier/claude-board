@@ -53,7 +53,7 @@ before(async () => {
 
   server = spawn('npx', ['nuxt', 'dev', '--host', '127.0.0.1', '--port', String(PORT)], {
     cwd: fileURLToPath(new URL('..', import.meta.url)),
-    env: { ...process.env, BOARD_DB_PATH: dbPath, BOARD_DOCS_ROOT: DOCS, NODE_ENV: 'test' },
+    env: { ...process.env, BOARD_DB_PATH: dbPath, BOARD_DOCS_ROOT: DOCS, BOARD_FIRST_TABS: ' brief , ,veille', NODE_ENV: 'test' },
     stdio: 'ignore',
     // Own process group, so the whole tree (npx + nuxt) can be stopped at the end.
     // On Windows npx is a .cmd, which needs a shell; the tree is killed with taskkill instead.
@@ -91,6 +91,12 @@ test('Host : une requête au nom d\'un autre site est refusée (DNS rebinding)',
   assert.equal(await statusWithHost('exemple.invalid', '/'), 403)
   assert.equal(await statusWithHost(`127.0.0.1:${PORT}`), 200)
   assert.equal(await statusWithHost(`localhost:${PORT}`), 200)
+})
+
+test('GET /api/settings renvoie les onglets à placer en tête (BOARD_FIRST_TABS)', async () => {
+  const res = await fetch(`${BASE}/api/settings`)
+  assert.equal(res.status, 200)
+  assert.deepEqual(await res.json(), { firstTabs: ['brief', 'veille'] })
 })
 
 test('GET /api/notes returns empty array initially', async () => {
