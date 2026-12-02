@@ -171,6 +171,8 @@ d'abord `$OutputEncoding = [Text.UTF8Encoding]::new()`.
   2. sinon le dossier depuis lequel elle a été envoyée : le premier dossier sous `BOARD_DOCS_ROOT`, sinon le dépôt
      git qui le contient (une note écrite dans `~/code/mon-app/src` va dans « mon-app »), sinon le dossier lui-même ;
   3. sinon « Autres » (note envoyée depuis le dossier personnel, par exemple).
+- Les onglets sont rangés par ordre alphabétique, « Autres » en dernier ; ceux listés dans `BOARD_FIRST_TABS` passent
+  en tête (voir [Serveur](#serveur)).
 - À l'ouverture, l'onglet affiché est celui de la note la plus récente ; une note arrivée ailleurs y pose une pastille.
 - **Épingler** (punaise au survol de l'en-tête) : la note passe en haut de son onglet, avec un liseré sarcelle, et
   « Tout effacer » ne la touche pas.
@@ -216,6 +218,7 @@ Variables d'environnement (à définir avant `npm run setup` pour le service) :
 | `BOARD_ALLOWED_HOSTS` | aucun | noms d'hôte acceptés en plus de `127.0.0.1`, `localhost` et `NITRO_HOST`, séparés par des virgules (utile avec `NITRO_HOST=0.0.0.0`) |
 | `BOARD_DB_PATH` | `~/.board/board.db` | base SQLite |
 | `BOARD_DOCS_ROOT` | `~/Documents/Claude` | dossier racine des projets (voir onglets) |
+| `BOARD_FIRST_TABS` | aucun | onglets affichés en tête, dans cet ordre, séparés par des virgules (par exemple `brief,veille`) ; les autres suivent par ordre alphabétique |
 | `BOARD_URL` | `http://127.0.0.1:4848` | adresse utilisée par `board-note` et les hooks |
 
 ## API
@@ -234,6 +237,7 @@ Variables d'environnement (à définir avant `npm run setup` pour le service) :
 | GET | `/api/stream` | SSE : `note.created`, `note.updated`, `note.deleted`, `note.restored`, `note.cleared` (`project` si effacement ciblé) |
 | POST | `/api/open` | `{path}` → ouvre le fichier (xdg-open, open, explorer.exe ; limité au dossier personnel) |
 | POST | `/api/reveal` | `{path}` → montre le fichier dans le gestionnaire de fichiers (dossier parent sous Linux) |
+| GET | `/api/settings` | Réglages d'affichage : `{firstTabs}` (onglets en tête, lus dans `BOARD_FIRST_TABS`) |
 
 Chaque note renvoyée porte `files` (chemins joints, dans l'ordre), `project` (`null` hors projet), `cwd`,
 `session_id`, `pinned_at` (`null` si pas épinglée) et `updated_at` (`null` si jamais modifiée).

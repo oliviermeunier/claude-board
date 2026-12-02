@@ -4,6 +4,7 @@ import { useNotes, type Note } from '../composables/useNotes'
 import { useSSE } from '../composables/useSSE'
 import { useNotifications } from '../composables/useNotifications'
 import { exportFileName, notesToMarkdown } from '../utils/export'
+import { orderTabs } from '../utils/tabs'
 
 const { list, remove, clear, restore, open, reveal } = useNotes()
 
@@ -22,6 +23,7 @@ const error = ref<string | null>(null)
 const confirmClear = ref(false)
 const { notify } = useNotifications()
 const undo = ref<{ message: string; ids: number[] } | null>(null)
+const firstTabs = ref<string[]>([])
 let undoTimer: ReturnType<typeof setTimeout> | null = null
 
 function tabOf(note: Note): string {
@@ -36,9 +38,11 @@ const tabs = computed(() => {
     if (unreadIds.value.has(note.id)) entry.unread++
     counts.set(tabOf(note), entry)
   }
-  const keys = [...counts.keys()].filter((key) => key !== OTHERS).sort((a, b) => a.localeCompare(b, 'fr'))
-  if (counts.has(OTHERS)) keys.push(OTHERS)
-  return keys.map((key) => ({ key, label: key === OTHERS ? 'Autres' : key, ...counts.get(key)! }))
+  return orderTabs([...counts.keys()], firstTabs.value, OTHERS).map((key) => ({
+    key,
+    label: key === OTHERS ? 'Autres' : key,
+    ...counts.get(key)!,
+  }))
 })
 
 const tabNotes = computed(() => allNotes.value.filter((note) => tabOf(note) === activeTab.value))
@@ -364,6 +368,10 @@ function onVisibility() {
 
 onMounted(() => {
   reload()
+  // Without the settings the tabs stay in alphabetical order.
+  $fetch<{ firstTabs: string[] }>('/api/settings')
+    .then((settings) => (firstTabs.value = settings.firstTabs))
+    .catch(() => {})
   sse.connect()
   document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('focus', markActiveTabRead)
